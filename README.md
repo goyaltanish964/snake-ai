@@ -52,29 +52,27 @@ snake-game --cols 20 --rows 12 --speed 120
 ```
 snake-game/
 ├── src/snake_game/
-│   ├── game.py      # game rules, no UI (grid, turning, growth, collisions)
-│   ├── ui.py        # tkinter drawing and key handling
-│   └── cli.py       # command-line options
-├── tests/test_game.py
+│   ├── game.py         # game rules, no UI (grid, turning, growth, collisions)
+│   ├── ui.py           # tkinter drawing and key handling
+│   ├── cli.py          # command-line options
+│   ├── observation.py  # AI: state vector (egocentric, grid-size independent)
+│   ├── env.py          # AI: reset() / step(action) / rewards
+│   └── baselines.py    # AI: random + greedy agents for sanity checks
+├── docs/ENVIRONMENT.md # AI environment spec (actions, observation, rewards)
+├── tests/
 ├── .github/workflows/ci.yml
 └── pyproject.toml
 ```
 
 The rules in `game.py` are separate from the window code in `ui.py`, so you can test them without a display
-or swap tkinter for pygame later. The `Game.get_state()` method provides an immutable snapshot of the
-snake, direction, apple, score, status, and board dimensions for a future AI agent. The game does not
-include a trained AI model yet; this repository is the playable game foundation for that next stage.
+or swap tkinter for pygame later.
 
 ## Tests
-
-Install the project first so Python can find the `src/` package, then run the built-in test suite:
 
 ```bash
 pip install -e .
 python -m unittest discover -s tests -v
 ```
-
-On Windows PowerShell, use `py -m pip install -e .` and then `py -m unittest discover -s tests -v`.
 
 ## How it works
 
@@ -82,6 +80,26 @@ On Windows PowerShell, use `py -m pip install -e .` and then `py -m unittest dis
 - Each tick the head moves one cell. If it lands outside the grid or on a body cell, the game ends.
 - If the head lands on the apple, the tail is kept (the snake grows) and a new apple appears on a random empty cell. Otherwise the tail is removed.
 - Quick key presses are queued (up to two), and one turn is applied per tick, so a fast double tap can't flip the snake into itself.
+
+## AI environment
+
+`SnakeEnv` exposes the game as a reinforcement-learning environment (Gymnasium-style `reset` / `step`).
+No model is included yet; the environment is validated with tests and hand-written agents first.
+
+```python
+from snake_game.env import SnakeEnv, Action
+
+env = SnakeEnv(cols=10, rows=10)
+obs, info = env.reset(seed=0)
+obs, reward, terminated, truncated, info = env.step(Action.RIGHT)
+print(env.render())
+```
+
+```bash
+python -m snake_game.baselines --cols 10 --rows 10 --episodes 100
+```
+
+See [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) for the action space, observation vector, and reward table.
 
 ## License
 

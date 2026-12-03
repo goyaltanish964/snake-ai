@@ -32,7 +32,17 @@ class Status(Enum):
     WON = "won"
 
 
-_DELTAS = {
+class Event(Enum):
+    """What happened on the last step()."""
+
+    MOVED = "moved"
+    ATE = "ate"
+    HIT_WALL = "hit_wall"
+    HIT_SELF = "hit_self"
+    WON = "won"
+
+
+DELTAS = {
     Direction.UP: (0, -1),
     Direction.RIGHT: (1, 0),
     Direction.DOWN: (0, 1),
@@ -68,6 +78,7 @@ class Game:
         self.direction = Direction.RIGHT
         self.score = 0
         self.status = Status.PLAYING
+        self.last_event: Optional[Event] = None
         self._turns: List[Turn] = []
         self.apple: Optional[Cell] = self._random_free_cell()
 
@@ -75,60 +86,50 @@ class Game:
     def is_over(self) -> bool:
         return self.status is not Status.PLAYING
 
-    def get_state(self) -> dict:
-        """Return a read-only snapshot suitable for an AI agent or logger.
-
-        Coordinates are returned as tuples so callers cannot mutate the game's
-        internal snake list through this snapshot.
-        """
-        return {
-            "snake": tuple(self.snake),
-            "direction": self.direction,
-            "apple": self.apple,
-            "score": self.score,
-            "status": self.status,
-            "cols": self.cols,
-            "rows": self.rows,
-        }
-
     def turn(self, turn: Turn) -> None:
         """Queue a left or right turn; it is applied on the next step."""
         if not self.is_over and len(self._turns) < self.MAX_QUEUED_TURNS:
             self._turns.append(turn)
 
-    def step(self) -> None:
-        """Advance the game by one tick."""
+    def step(self) -> Event:
+        """Advance the game by one tick and report what happened."""
         if self.is_over:
-            return
+            return self.last_event  # type: ignore[return-value]
 
         # Apply at most one queued turn per tick.
         if self._turns:
             self.direction = Direction((self.direction + self._turns.pop(0)) % 4)
 
-        dx, dy = _DELTAS[self.direction]
+        dx, dy = DELTAS[self.direction]
         head = (self.snake[0][0] + dx, self.snake[0][1] + dy)
 
         # Game over: hit a wall.
         if not (0 <= head[0] < self.cols and 0 <= head[1] < self.rows):
-            self.status = Status.GAME_OVER
-            return
+            return self._finish(Status.GAME_OVER, Event.HIT_WALL)
 
         ate = head == self.apple
 
         # Game over: hit itself. The tail cell is free this tick unless we grow.
         body = self.snake if ate else self.snake[:-1]
         if head in body:
-            self.status = Status.GAME_OVER
-            return
+            return self._finish(Status.GAME_OVER, Event.HIT_SELF)
 
         self.snake.insert(0, head)
         if ate:  # grow by keeping the tail
             self.score += 1
             self.apple = self._random_free_cell()
             if self.apple is None:
-                self.status = Status.WON
+                return self._finish(Status.WON, Event.WON)
+            self.last_event = Event.ATE
         else:
             self.snake.pop()
+            self.last_event = Event.MOVED
+        return self.last_event
+
+    def _finish(self, status: Status, event: Event) -> Event:
+        self.status = status
+        self.last_event = event
+        return event
 
     def _random_free_cell(self) -> Optional[Cell]:
         occupied = set(self.snake)

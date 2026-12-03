@@ -1,7 +1,7 @@
 import random
 import unittest
 
-from snake_game.game import Direction, Game, Status, Turn
+from snake_game.game import Direction, Event, Game, Status, Turn
 
 
 def make_game(cols=15, rows=15):
@@ -25,17 +25,6 @@ class TestSetup(unittest.TestCase):
     def test_non_square_grid(self):
         g = make_game(cols=8, rows=20)
         self.assertEqual((g.cols, g.rows), (8, 20))
-
-    def test_get_state_returns_ai_friendly_snapshot(self):
-        g = make_game()
-        state = g.get_state()
-        self.assertEqual(state["snake"], tuple(g.snake))
-        self.assertEqual(state["direction"], g.direction)
-        self.assertEqual(state["apple"], g.apple)
-        self.assertEqual(state["score"], 0)
-        self.assertEqual(state["status"], Status.PLAYING)
-        self.assertEqual((state["cols"], state["rows"]), (15, 15))
-        self.assertIsInstance(state["snake"], tuple)
 
 
 class TestMovement(unittest.TestCase):
@@ -133,6 +122,41 @@ class TestGameOver(unittest.TestCase):
         g.reset()
         self.assertEqual(g.status, Status.PLAYING)
         self.assertEqual(g.score, 0)
+
+
+class TestEvents(unittest.TestCase):
+    def test_moved(self):
+        g = make_game()
+        g.apple = (0, 0)
+        self.assertEqual(g.step(), Event.MOVED)
+
+    def test_ate(self):
+        g = make_game()
+        hx, hy = g.snake[0]
+        g.apple = (hx + 1, hy)
+        self.assertEqual(g.step(), Event.ATE)
+
+    def test_hit_wall(self):
+        g = make_game(cols=5, rows=5)
+        g.apple = (0, 0)
+        events = [g.step() for _ in range(5)]
+        self.assertIn(Event.HIT_WALL, events)
+        self.assertEqual(g.last_event, Event.HIT_WALL)
+
+    def test_hit_self(self):
+        g = make_game()
+        g.apple = (0, 0)
+        g.snake = [(5, 5), (5, 6), (4, 6), (4, 5), (4, 4)]
+        g.direction = Direction.UP
+        g.turn(Turn.LEFT)
+        self.assertEqual(g.step(), Event.HIT_SELF)
+
+    def test_step_after_game_over_repeats_last_event(self):
+        g = make_game(cols=5, rows=5)
+        g.apple = (0, 0)
+        for _ in range(5):
+            g.step()
+        self.assertEqual(g.step(), Event.HIT_WALL)
 
 
 if __name__ == "__main__":
