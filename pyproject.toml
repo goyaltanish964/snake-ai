@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "snake-game"
+version = "0.1.0"
+description = "Snake with only two controls: turn left and turn right. Customizable grid."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+snake-game = "snake_game.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
